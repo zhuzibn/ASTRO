@@ -2,6 +2,17 @@
 
 ## Source Code Changes
 
+### 2026-09-10 - Make field-like torque controls independent
+
+- Separated species-resolved SOT and STT reference amplitudes from the
+  damping-like and field-like enable flags.
+- Fixed `SOT_FLT` and `STT_FLT` so each field-like term is independently gated
+  and can be enabled without its damping-like counterpart.
+- Added deterministic all-four-flag-combination and Gilbert-to-LL equivalence
+  checks while preserving the zero-FLT production defaults.
+- Prevention: calculate torque coefficients in one tested helper instead of
+  deriving field-like amplitudes from already-gated damping-like arrays.
+
 ### 2026-06-28 - Define production result schema
 
 - Added `astro_build_production_result.m` to build a versioned production

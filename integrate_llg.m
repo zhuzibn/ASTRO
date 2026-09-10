@@ -10,7 +10,9 @@ mmy_=zeros(natomW,natomL,final_m_savestep);
 mmz_=zeros(natomW,natomL,final_m_savestep);
 
 BDSOT=zeros(natomW,natomL,'gpuArray');
+BFSOT=zeros(natomW,natomL,'gpuArray');
 BDSTT=zeros(natomW,natomL,'gpuArray');
+BFSTT=zeros(natomW,natomL,'gpuArray');
 muigpu=zeros(natomW,natomL,'gpuArray');
 scalgpu=zeros(natomW,natomL,'gpuArray');
 for ctL=1:natomL
@@ -19,12 +21,16 @@ for ctL=1:natomL
             muigpu(ctW,ctL)=musRE;
             scalgpu(ctW,ctL)=gamRE/(1+alp^2);%scale parameter
             BDSOT(ctW,ctL)=BDSOTRE;
+            BFSOT(ctW,ctL)=BFSOTRE;
             BDSTT(ctW,ctL)=BDSTTRE;
+            BFSTT(ctW,ctL)=BFSTTRE;
         else
             muigpu(ctW,ctL)=musTM;
             scalgpu(ctW,ctL)=gamTM/(1+alp^2);%scale parameter
             BDSOT(ctW,ctL)=BDSOTTM;
+            BFSOT(ctW,ctL)=BFSOTTM;
             BDSTT(ctW,ctL)=BDSTTTM;
+            BFSTT(ctW,ctL)=BFSTTTM;
         end
     end
 end
@@ -36,9 +42,6 @@ AsimnextW = gpuArray(AsimnextW);
 AsimpreviousW = gpuArray(AsimpreviousW);
 gamatom=scalgpu*(1+alp^2);
 clear ctW ctL
-BFSOT=chi*BDSOT;
-BFSTT=chiSTT*BDSTT;
-
 if dipolemode==3 %group atoms into macrocells
     if ~mod(natomW,natom_mc_W)
         nW_group=natomW/natom_mc_W;%number of macrocells along width direction

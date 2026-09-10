@@ -23,6 +23,8 @@ Read `audit.md` for the current architecture, risks, and audit evidence.
   effective fields.
 - `dipole_calc.m`: dipole modes 0-3.
 - `atomgpurk4.m`: LLG derivative used by the active RK4 path.
+- `astro_torque_coefficients.m`: independently gated, species-resolved SOT
+  and STT field-equivalent coefficients.
 - `atomgpu.m`: Heun kernel.
 - `atomgpupc4.m`: predictor-corrector kernel.
 - `astro_default_config.m`: shared production simulation defaults.
@@ -88,6 +90,12 @@ Deterministic boundary and field-term checks:
 
 ```bash
 matlab -batch "run('tests/run_field_tests.m')"
+```
+
+Deterministic LLGS torque and flag checks:
+
+```bash
+matlab -batch "run('tests/run_torque_tests.m')"
 ```
 
 No build command, unit-test framework, lint command, or CI workflow is

@@ -66,10 +66,6 @@ config.psjSHEy = config.psjSHE(2);
 config.psjSHEz = config.psjSHE(3);
 config.thetaSH = 0.2; % spin Hall angle
 config.chi = 0; % FLT/DLT ratio
-config.BDSOTRE = config.SOT_DLT*hbar/2*config.thetaSH* ...
-    config.jcSOT/(config.msRE*config.tz); % [T]
-config.BDSOTTM = config.SOT_DLT*hbar/2*config.thetaSH* ...
-    config.jcSOT/(config.msTM*config.tz); % [T]
 
 %% STT parameters
 config.STT_DLT = 0; % disable STT damping-like torque
@@ -80,10 +76,9 @@ config.psjSTTy = config.psjSTT(2);
 config.psjSTTz = config.psjSTT(3);
 config.etaSTT = 0.8; % spin Hall angle
 config.chiSTT = 0; % FLT/DLT ratio
-config.BDSTTRE = config.STT_DLT*hbar/2*config.etaSTT* ...
-    config.jcSTT/(config.msRE*config.tz); % [T]
-config.BDSTTTM = config.STT_DLT*hbar/2*config.etaSTT* ...
-    config.jcSTT/(config.msTM*config.tz); % [T]
+[config.BDSOTRE, config.BDSOTTM, config.BFSOTRE, config.BFSOTTM, ...
+    config.BDSTTRE, config.BDSTTTM, config.BFSTTRE, config.BFSTTTM] = ...
+    astro_torque_coefficients(config, hbar);
 
 %% other parameters
 config.T = 100; % [K]

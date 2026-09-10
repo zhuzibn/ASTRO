@@ -47,6 +47,18 @@ behavior on small fixed atom matrices. It also verifies exchange,
 anisotropy, DMI, and external-field terms separately against hand-derived
 expected values while leaving thermal and dipole terms out of scope.
 
+Run the deterministic LLGS torque checks:
+
+```bash
+matlab -batch "run('tests/run_torque_tests.m')"
+```
+
+The torque command checks the explicit LL kernel against the implicit Gilbert
+equation and exercises all four damping-like/field-like flag combinations for
+both SOT and STT. The two flags gate their terms independently; a field-like
+amplitude is its signed ratio times the corresponding ungated reference
+amplitude.
+
 ## Production Output
 
 Run the production simulation from the repository root:
