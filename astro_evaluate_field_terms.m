@@ -40,6 +40,11 @@ fields.anisotropy.x = zeros(size(fields.exchange.x), 'like', fields.exchange.x);
 fields.anisotropy.y = zeros(size(fields.exchange.x), 'like', fields.exchange.x);
 fields.anisotropy.z = 2*Ksim./muigpu.*mmztmp;%[T]
 
+% Renjie pointed out the error in calculating hdmi in the previous
+% version of code, which has been corrected below.
+% 2023.09, During the plot of skyrmion, Zhang Xue find the top-down
+% direction is wrong. It is induced by the wrong nextW direction,
+% which has been corrected.
 fields.dmi.x = Dsim./muigpu.*(-mmznextL + mmzpreviousL);%[T]
 fields.dmi.y = Dsim./muigpu.*(-mmznextW + mmzpreviousW);
 fields.dmi.z = Dsim./muigpu.*(mmxnextL - mmxpreviousL + mmynextW - mmypreviousW);

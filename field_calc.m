@@ -1,20 +1,5 @@
 deterministic_fields=astro_evaluate_field_terms(mmxtmp,mmytmp,mmztmp,...
     AsimnextL,AsimpreviousL,AsimnextW,AsimpreviousW,muigpu,Ksim,Dsim,Hext,bc);
-hex_x=deterministic_fields.exchange.x;
-hex_y=deterministic_fields.exchange.y;
-hex_z=deterministic_fields.exchange.z;
-
-hani_x=deterministic_fields.anisotropy.x;%anisotropy
-hani_y=deterministic_fields.anisotropy.y;
-hani_z=deterministic_fields.anisotropy.z;%[T]
-% Renjie pointed out the error in calculating hdmi in the previous
-% version of code, which has been corrected below.
-% 2023.09, During the plot of skyrmion, Zhang Xue find the top-down
-% direction is wrong. It is induced by the wrong nextW direction,
-% which has been corrected.
-hdmi_x=deterministic_fields.dmi.x;%[T]
-hdmi_y=deterministic_fields.dmi.y;
-hdmi_z=deterministic_fields.dmi.z;
 if thermalenable
     %equation (15) in Atomistic spin model simulations of magnetic nanomaterials
     %calculate once for one time step

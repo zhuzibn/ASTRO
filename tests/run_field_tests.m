@@ -68,7 +68,7 @@ fields = astro_evaluate_field_terms(mmx, mmy, mmz, AsimnextL, ...
     AsimpreviousL, AsimnextW, AsimpreviousW, muigpu, 0, 0, [0 0 0], 1);
 
 % For bc=1 at (W=1,L=1), previous-L and next-W neighbors are zeroed:
-% hex_x = -(2*2 + 3*0 + 5*0 + 7*3)/10 = -2.5 T.
+% fields.exchange.x = -(2*2 + 3*0 + 5*0 + 7*3)/10 = -2.5 T.
 % The other entries follow the same edge-zeroing formula.
 expected_exchange_x = [-25/10, -31/20; -13/40, -19/80];
 assert_close(fields.exchange.x, expected_exchange_x, ...
@@ -91,7 +91,7 @@ fields = astro_evaluate_field_terms(mmx, mmy, mmz, AsimnextL, ...
     AsimpreviousL, AsimnextW, AsimpreviousW, muigpu, 0, 0, [0 0 0], 0);
 
 % For bc=0 at (W=1,L=1), all four neighbors wrap:
-% hex_x = -(2*2 + 3*2 + 5*3 + 7*3)/10 = -4.6 T.
+% fields.exchange.x = -(2*2 + 3*2 + 5*3 + 7*3)/10 = -4.6 T.
 expected_exchange_x = [-46/10, -53/20; -32/40, -39/80];
 assert_close(fields.exchange.x, expected_exchange_x, ...
     'Periodic exchange field changed.');
@@ -106,7 +106,7 @@ muigpu = [2 4; 5 10];
 fields = astro_evaluate_field_terms(mmx, mmy, mmz, zeros(2, 2), ...
     zeros(2, 2), zeros(2, 2), zeros(2, 2), muigpu, 5, 0, [0 0 0], 1);
 
-% hani_z = 2*Ksim/mui * m_z.
+% fields.anisotropy.z = 2*Ksim/mui * m_z.
 assert_close(fields.anisotropy.x, zeros(2, 2), ...
     'Anisotropy x field should remain zero.');
 assert_close(fields.anisotropy.y, zeros(2, 2), ...
@@ -125,9 +125,9 @@ Dsim = 6;
 fields = astro_evaluate_field_terms(mmx, mmy, mmz, zeros(2, 3), ...
     zeros(2, 3), zeros(2, 3), zeros(2, 3), muigpu, 0, Dsim, [0 0 0], 1);
 
-% With bc=1: hdmi_x = D/mui*(-m_z,nextL + m_z,previousL),
-% hdmi_y = D/mui*(-m_z,nextW + m_z,previousW), and
-% hdmi_z = D/mui*(m_x,nextL - m_x,previousL + m_y,nextW - m_y,previousW).
+% With bc=1: fields.dmi.x = D/mui*(-m_z,nextL + m_z,previousL),
+% fields.dmi.y = D/mui*(-m_z,nextW + m_z,previousW), and
+% fields.dmi.z = D/mui*(m_x,nextL - m_x,previousL + m_y,nextW - m_y,previousW).
 assert_close(fields.dmi.x, [-42 -3 84/5; -102/8 -12/10 102/20], ...
     'DMI x field changed.');
 assert_close(fields.dmi.y, [48 51/2 108/5; -78/8 -84/10 -90/20], ...
