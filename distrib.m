@@ -8,10 +8,14 @@ for ctL=1:natomL
     end
 end
 clear tmp ctW ctL ctz
+if ~exist('distribution_file','var'),distribution_file='atomtypee.mat';end
 if load_fixed_atom_distrib
-    clear atomtype_
-    load('atomtypee.mat');
-elseif save_fixed_atom_distrib%save debug data
-    save('atomtypee.mat','atomtype_');%change this to save(ddebugfilename);
-    error('distribution mat file has been saved, run the program again by setting load_fixed_atom_distrib=1')
+    distribution_input=load(distribution_file,'atomtype_');
+    assert(isfield(distribution_input,'atomtype_'),'ASTRO:InvalidInputFile','Missing atomtype_ input.');
+    atomtype_=astro_validate_atom_distribution(distribution_input.atomtype_,natomW,natomL,compositionn);
+    clear distribution_input
+elseif save_fixed_atom_distrib
+    destination=astro_output_path(distribution_file,{});
+    astro_save_payload(struct('atomtype_',atomtype_),destination,{});
+    error('ASTRO:DistributionSaved','Distribution saved; enable loading and disable saving before rerunning.');
 end

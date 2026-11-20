@@ -97,26 +97,43 @@ if dipolemode==3 %group atoms into macrocells
     clear ctL2 ctW2   
 end
 
+% Mode 1 has no executable pre-change reference; keep its legacy dense path.
+% Verified modes retain only rolling state and a bounded sampled chunk buffer.
+retain_only=dipolemode~=1;
 ct3run=round((runtime)/gpusave);
 ct3=1;
 ctsave=0;
 while ~(ct3>ct3run)
     
-    mmx=zeros(natomW,natomL,gpusteps+1,'gpuArray');
-    mmy=zeros(natomW,natomL,gpusteps+1,'gpuArray');
-    mmz=zeros(natomW,natomL,gpusteps+1,'gpuArray');
+    state_count=gpusteps+1;if retain_only,state_count=2;end
+    mmx=zeros(natomW,natomL,state_count,'gpuArray');
+    mmy=zeros(natomW,natomL,state_count,'gpuArray');
+    mmz=zeros(natomW,natomL,state_count,'gpuArray');
     
     if ~(ct3==1)
         mmx(:,:,1)=tmp2xn0;mmy(:,:,1)=tmp2yn0;mmz(:,:,1)=tmp2zn0;
     else
         mmx(:,:,1)=mx_init;mmy(:,:,1)=my_init;mmz(:,:,1)=mz_init;
     end
+    if retain_only
+        sample_capacity=gpusteps/savetstep+1;
+        sampled_x=zeros(natomW,natomL,sample_capacity,'gpuArray');
+        sampled_y=zeros(natomW,natomL,sample_capacity,'gpuArray');
+        sampled_z=zeros(natomW,natomL,sample_capacity,'gpuArray');
+        nsave=0;
+        if ct3==1
+            nsave=1;sampled_x(:,:,1)=mmx(:,:,1);
+            sampled_y(:,:,1)=mmy(:,:,1);sampled_z(:,:,1)=mmz(:,:,1);
+        end
+    end
     clear tmpx tmpy tmpz
     ct1=1; %count 1
     while ct1<=gpusteps
-        mmxtmp0=mmx(:,:,ct1);
-        mmytmp0=mmy(:,:,ct1);
-        mmztmp0=mmz(:,:,ct1);
+        state_index=ct1;next_index=ct1+1;
+        if retain_only,state_index=1;next_index=2;end
+        mmxtmp0=mmx(:,:,state_index);
+        mmytmp0=mmy(:,:,state_index);
+        mmztmp0=mmz(:,:,state_index);
 
         if rk4==2%4th predictor-corrector
             if ct3==1 && ~(ct1>3)
@@ -176,17 +193,27 @@ while ~(ct3>ct3run)
                 tstep,hhx,hhy,hhz);%
         end
         
-        mmx(:,:,ct1+1)=sxx; mmy(:,:,ct1+1)=syy; mmz(:,:,ct1+1)=szz;
+        mmx(:,:,next_index)=sxx; mmy(:,:,next_index)=syy; mmz(:,:,next_index)=szz;
         if enablefixedge
-            mmx(:,1:fixededgeL,ct1+1)=mxleft;
-            mmy(:,1:fixededgeL,ct1+1)=myleft;
-            mmz(:,1:fixededgeL,ct1+1)=mzleft;
+            mmx(:,1:fixededgeL,next_index)=mxleft;
+            mmy(:,1:fixededgeL,next_index)=myleft;
+            mmz(:,1:fixededgeL,next_index)=mzleft;
             
-            mmx(:,natomL-fixededgeL:end,ct1+1)=mxright;
-            mmy(:,natomL-fixededgeL:end,ct1+1)=myright;
-            mmz(:,natomL-fixededgeL:end,ct1+1)=mzright;
+            mmx(:,natomL-fixededgeL:end,next_index)=mxright;
+            mmy(:,natomL-fixededgeL:end,next_index)=myright;
+            mmz(:,natomL-fixededgeL:end,next_index)=mzright;
+        end
+        if retain_only
+            if mod(ct1,savetstep)==0
+                nsave=nsave+1;
+                sampled_x(:,:,nsave)=mmx(:,:,2);
+                sampled_y(:,:,nsave)=mmy(:,:,2);
+                sampled_z(:,:,nsave)=mmz(:,:,2);
+            end
+            mmx(:,:,1)=mmx(:,:,2);mmy(:,:,1)=mmy(:,:,2);mmz(:,:,1)=mmz(:,:,2);
         end
         ct1=ct1+1;
+        if ~retain_only
         if ~(ct3==1 && ~(ct1>3)) && ct1>3
             tmpxn0=mmx(:,:,ct1);tmpyn0=mmy(:,:,ct1);tmpzn0=mmz(:,:,ct1);
             tmpxn1=mmx(:,:,ct1-1);tmpyn1=mmy(:,:,ct1-1);tmpzn1=mmz(:,:,ct1-1);
@@ -203,8 +230,14 @@ while ~(ct3>ct3run)
             tmpxn2=tmp2xn0;tmpyn2=tmp2yn0;tmpzn2=tmp2zn0;
             tmpxn3=tmp2xn1;tmpyn3=tmp2yn1;tmpzn3=tmp2zn1;
         end
+        end % legacy dense history only
     end
     tmp2xn0=mmx(:,:,end);tmp2yn0=mmy(:,:,end);tmp2zn0=mmz(:,:,end);
+    if retain_only
+        mmx_(:,:,ctsave+1:ctsave+nsave)=gather(sampled_x(:,:,1:nsave));
+        mmy_(:,:,ctsave+1:ctsave+nsave)=gather(sampled_y(:,:,1:nsave));
+        mmz_(:,:,ctsave+1:ctsave+nsave)=gather(sampled_z(:,:,1:nsave));
+    else
     tmp2xn1=mmx(:,:,end-1);tmp2yn1=mmy(:,:,end-1);tmp2zn1=mmz(:,:,end-1);
     tmp2xn2=mmx(:,:,end-2);tmp2yn2=mmy(:,:,end-2);tmp2zn2=mmz(:,:,end-2);
     if ct3==1
@@ -216,6 +249,7 @@ while ~(ct3>ct3run)
     mmx_(:,:,ctsave+1:ctsave+nsave)=gather(mmx(:,:,saveindices));
     mmy_(:,:,ctsave+1:ctsave+nsave)=gather(mmy(:,:,saveindices));
     mmz_(:,:,ctsave+1:ctsave+nsave)=gather(mmz(:,:,saveindices));
+    end % retained or legacy dense output
     ctsave=ctsave+nsave;
     ct3=ct3+1;
 end
@@ -229,4 +263,4 @@ clear tmp2xn2 tmp2yn2 tmp2zn2 saveindices nsave ctsave
 mmx=mmx_;
 mmy=mmy_;
 mmz=mmz_;
-clear mmx_ mmy_ mmz_
+clear mmx_ mmy_ mmz_ sampled_x sampled_y sampled_z

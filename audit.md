@@ -5,6 +5,24 @@ Audit date: 2026-06-10
 Scope: phase 1 repository audit. No MATLAB source, benchmark artifact, or
 existing documentation was modified.
 
+Benchmark workflow update, 2026-11-19: candidate output protection, mode-specific
+reference copies, full-trajectory/timestamp/input comparison, and negative tests
+are documented in [the completion report](docs/benchmark_hardening.md). Original
+accepted artifact bytes are retained. Other historical audit findings below
+describe the original audit revision unless explicitly updated.
+
+Production API/storage update, 2026-11-20: `astro_run` now owns
+validated nominal/effective inputs, named loads, source-bound execution, schema-2
+provenance and exclusive fresh output publication. `main` and benchmarks call
+that API. Historical statements below about full-workspace saves, missing shared
+defaults and benchmark-only protection describe their original revision. Current
+execution evidence is in [the completion report](docs/cq-interface-storage.md):
+seven pre-change controls and the accepted current trajectory match exactly;
+interface, sampling, field/torque, comparator and smoke checks pass. Rolling GPU
+state and sampled buffers replace dense histories for exercised paths. The
+default/field/torque mathematics and accepted data remain fixed. Mode 1 retains
+its pre-existing failure/dense path, and quick has no accepted trajectory.
+
 ## Executive Summary
 
 ASTRO is a MATLAB/GPU atomistic spin-dynamics model for a 2D ferrimagnetic
@@ -167,8 +185,9 @@ or overwrites `final.mat` and uses a shuffled atom distribution.
 matlab -batch "run('benchmark/run_baseline_benchmark.m')"
 ```
 
-This runs the deterministic `3 x 5` case. It overwrites the shared benchmark
-result, figures, and metadata with quick-mode output.
+This runs the deterministic `3 x 5` case into a fresh
+`benchmark/candidates/quick/<unique-run>/` directory. Quick has a fixed accepted
+input but no accepted output; comparison reports the missing reference.
 
 ### Current-size Regression Benchmark
 
@@ -176,8 +195,9 @@ result, figures, and metadata with quick-mode output.
 matlab -batch "benchmark_mode='current'; run('benchmark/run_baseline_benchmark.m')"
 ```
 
-This runs the deterministic `20 x 30` case and overwrites the same benchmark
-artifacts with current-mode output.
+This runs the deterministic `20 x 30` case into a fresh
+`benchmark/candidates/current/<unique-run>/` directory. Its accepted reference
+is a byte-identical copy under `benchmark/baseline/current/`.
 
 ### Compare a Future Result
 
@@ -185,10 +205,11 @@ artifacts with current-mode output.
 matlab -batch "addpath('benchmark'); passed=compare_to_baseline('path/to/future_result.mat'); assert(passed)"
 ```
 
-The future result must use the benchmark output schema. The comparison checks
-sizes, exact atom distribution, final average spin, final spin arrays, and
-spin-norm statistics. It reports but does not include the full-trajectory
-maximum difference in the pass condition.
+The future result must use the benchmark output schema. The comparison selects
+the reference by mode and gates all saved spin samples and timestamps, recorded
+inputs, array shapes, finite values, and raw-array spin invariants. Missing
+references or malformed data raise errors; numerical or input differences
+return false and require the caller's `assert(passed)` for a failing batch exit.
 
 ### Tests and Lint
 
@@ -241,9 +262,10 @@ rerunning or modifying the baseline.
    modes 1 and 3 are expensive and not represented in the baseline.
 8. **No physics observable for energy exists.** Regression checks are based
    on trajectories, averages, and spin normalization, not energy behavior.
-9. **Benchmark pass criteria omit full-trajectory tolerance.** The full
-   trajectory difference is printed but only the final spin-array difference
-   contributes to `passed`.
+9. **Resolved 2026-11-19: incomplete benchmark pass criteria.** The comparator
+   now enforces full trajectories and timestamp values with corruption tests.
+   Quick still lacks an accepted trajectory; historical schema 1.0 contains
+   selected rather than complete optional configuration settings.
 10. **Post-processing is not portable.** It contains hard-coded Windows paths,
     expected local result files, inconsistent historical variable names, and
     a missing external plotting dependency.
@@ -295,9 +317,10 @@ Ordered by expected risk reduction:
 
 ## Recommended Next Phase
 
-Phase 2 should verify the checked-in deterministic baseline on a new branch
-before any source improvement. Use the quick mode first because both modes
-overwrite the same tracked benchmark artifacts.
+The following phase-2 proposal is historical. As of 2026-11-19, ordinary runs
+use fresh candidate directories; the current-size reference has been checked
+with the strengthened comparator. See the linked completion report for current
+commands and remaining quick-reference limitations.
 
 Recommended branch:
 

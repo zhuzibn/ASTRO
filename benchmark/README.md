@@ -1,5 +1,14 @@
 # ASTRO Reproducible Baseline Benchmark
 
+Production and benchmarks share `astro_run`: the runner supplies fixed sites,
+seed 104729 and the selected lattice, then adapts its in-memory result to the
+existing benchmark version 1.0 fields. `parameter_snapshot` keeps the exact
+accepted inventory. New candidates add `production_provenance` separately,
+including requested/effective configuration, units/solver, source/Git/runtime,
+input identity and CPU/GPU RNG records;
+accepted files and comparison tolerances are unchanged. Schema 2 applies to
+production result files, not a rewrite of accepted benchmarks.
+
 ## Purpose
 
 This benchmark freezes the current ASTRO simulation behavior before
@@ -14,13 +23,13 @@ underlying physics.
 
 Run commands from the repository root.
 
-Quick `3 x 5` baseline (default):
+Quick `3 x 5` candidate (default):
 
 ```bash
 matlab -batch "run('benchmark/run_baseline_benchmark.m')"
 ```
 
-Current-size `20 x 30` baseline:
+Current-size `20 x 30` candidate:
 
 ```bash
 matlab -batch "benchmark_mode='current'; run('benchmark/run_baseline_benchmark.m')"
@@ -29,36 +38,44 @@ matlab -batch "benchmark_mode='current'; run('benchmark/run_baseline_benchmark.m
 Both modes retain the production physics and time settings. Quick mode
 changes only `natomW` and `natomL`.
 
-To run without overwriting the accepted baseline outputs, set
-`benchmark_output_root` to a candidate directory:
+Ordinary runs allocate a fresh directory under
+`benchmark/candidates/<quick|current>/<unique-run>/` (ignored by Git).
+The runner prints the result path and leaves it in MATLAB variable `output_file`.
+To choose another fresh candidate directory, set `benchmark_output_root`:
 
 ```bash
-matlab -batch "benchmark_output_root=fullfile(tempdir,'astro-step1-quick'); run('benchmark/run_baseline_benchmark.m')"
+matlab -batch "benchmark_output_root=tempname; run('benchmark/run_baseline_benchmark.m')"
 ```
 
-Candidate runs still read the fixed atom distributions from
-`benchmark/baseline/input/`, but write generated artifacts under the selected
-directory.
+Existing destinations and paths inside `benchmark/baseline/` are rejected
+before integration, including canonical path aliases. Select a new directory
+for each run. Clear an explicitly set `benchmark_output_root` to resume automatic
+allocation. Runs only read the mode's accepted fixed input; missing inputs fail
+instead of being regenerated.
 
 ## Outputs
 
-- `benchmark/baseline/input/baseline_atomtype.mat`: fixed current-size
-  distribution.
-- `benchmark/baseline/input/baseline_atomtype_quick.mat`: fixed quick
-  distribution.
-- `benchmark/baseline/output/baseline_result.mat`: explicit result schema for
-  the most recently run mode.
-- `benchmark/baseline/baseline_metadata.md`: environment, parameters, run
-  status, warnings, and deviations.
-- `benchmark/baseline/figures/atomtype_matrix.png`
-- `benchmark/baseline/figures/initial_mz.png`
-- `benchmark/baseline/figures/final_mz.png`
-- `benchmark/baseline/figures/average_spin_vs_time.png`
-- `benchmark/baseline/figures/spin_norm_histogram.png`
+| Mode | Fixed input | Accepted trajectory |
+|---|---|---|
+| current | `baseline/current/input/baseline_atomtype.mat` | `baseline/current/output/baseline_result.mat` |
+| quick | `baseline/quick/input/baseline_atomtype.mat` | Missing; no quick output has been accepted |
+
+Current reference figures and metadata live in `baseline/current/`. These are
+byte-identical copies of the accepted current artifacts, including historical
+metadata paths. Original `baseline/input/`, `baseline/output/`,
+`baseline/figures/`, and `baseline/baseline_metadata.md` remain an unchanged
+archive. `baseline/preservation_manifest.json` records original/copy paths and
+SHA-256 hashes. Ordinary runs never promote candidates or write references.
+
+Quick outputs remain candidates until separately reviewed and accepted into
+`baseline/quick/output/baseline_result.mat`, with matching metadata and figures.
+Do not copy a current trajectory into quick mode or treat a missing reference
+as a successful regression.
 
 The runner does not depend on or overwrite root-level `final.mat`.
 
-When `benchmark_output_root` is set, the generated outputs are:
+For either an automatically allocated root or `benchmark_output_root`, the
+generated outputs are:
 
 - `<benchmark_output_root>/output/benchmark_result.mat`
 - `<benchmark_output_root>/benchmark_metadata.md`
@@ -75,11 +92,32 @@ From MATLAB:
 ```matlab
 addpath('benchmark')
 passed = compare_to_baseline('path/to/future_result.mat');
+assert(passed)
 ```
 
-The comparison checks array sizes, exact atom distribution, final average
-spin, full saved spin arrays, and final spin-norm statistics. Default
-tolerances are:
+The candidate's `benchmark_mode` selects the accepted reference. A missing
+reference raises `ASTRO:MissingBaseline`; quick currently has no accepted
+trajectory. For an explicit candidate-repeat comparison or isolated test:
+
+```matlab
+assert(compare_to_baseline('path/to/repeat.mat', 'path/to/reference_candidate.mat'))
+```
+
+This override does not accept or promote either file. For current mode, generate
+and compare in one invocation:
+
+```bash
+matlab -batch "benchmark_mode='current'; run('benchmark/run_baseline_benchmark.m'); assert(compare_to_baseline(output_file))"
+```
+
+Comparison requires matching schema/mode, recorded parameter snapshots, enabled
+terms, lattice and time settings, solver, boundary, composition, seed, exact atom
+distribution, and initial spin arrays. Both results must contain finite real
+arrays with compatible shapes, unit spin norms at every saved sample, and initial
+and final arrays consistent with the trajectory. Averages and final norm
+statistics are recomputed from raw arrays and checked against stored summaries.
+Every saved spin component and timestamp contributes to pass/fail. Existing
+spin tolerances remain:
 
 ```matlab
 tol_avg_spin = 1e-8;
@@ -89,6 +127,22 @@ tol_spin_norm = 1e-8;
 
 These tolerances are conservative starting points for GPU runs. Record
 observed platform differences before changing them.
+
+Timestamps must match `(0:savetstep:round(runtime/tstep))*tstep`, start at zero,
+increase strictly, and include the final time with the expected sample count.
+Both sampling-grid checks and reference clock comparison use `eps(runtime)` in
+seconds, following the existing smoke-test final-time tolerance (about
+`4.04e-28 s` at `runtime=2e-12 s`). Numerical spin tolerances do not apply to time.
+Malformed or nonfinite results raise `ASTRO:InvalidBenchmarkResult`.
+Valid but incompatible inputs or excessive numerical differences return `false`;
+batch automation must use `assert(passed)` to obtain a nonzero exit status.
+
+Run the CPU-only comparator, corruption, missing-reference/input, destination,
+and preservation checks:
+
+```bash
+matlab -batch "run('tests/run_benchmark_tests.m')"
+```
 
 ## Fixed Distribution
 
@@ -126,7 +180,13 @@ The benchmark figures are self-contained and do not use
 - Current ASTRO output has no explicit energy observable.
 - The benchmark preserves current `compositionn = 0.1`; the presentation's
   Co0.7Gd0.3 description differs from the audited code.
-- The existing saved-state/time-vector alignment may need future review.
+- Regression checks enforce the existing saved-time contract; they do not
+  independently prove physical accuracy of the integrator.
+- Historical schema 1.0 records selected parameters rather than the complete
+  production configuration. Compatibility checks cover every recorded input;
+  they cannot reconstruct omitted optional settings from historical runs.
+- No accepted quick trajectory exists; current mode is the accepted numerical
+  regression. Quick supports invariant and explicit candidate-repeat checks.
 - Width must be reversed when displaying matrix data in the physical
   orientation.
 - The current solver path requires a compatible NVIDIA GPU and MATLAB GPU

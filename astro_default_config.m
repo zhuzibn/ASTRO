@@ -1,7 +1,7 @@
 function config = astro_default_config()
 %ASTRO_DEFAULT_CONFIG Production defaults shared by main and benchmarks.
 
-constantfile;
+run(fullfile(fileparts(mfilename('fullpath')),'constantfile.m'));
 clear gam
 
 config = struct();
@@ -38,18 +38,10 @@ config.Jfefe = -2.835e-21; % [J/link]
 config.Jfegd = 1.09e-21; % [J/link]
 config.gTM = 2.2; % TM g-factor
 config.gRE = 2; % RE g-factor
-config.gamTM = config.gTM*mub/(hbar*ele); % [1/(s.T)]
-config.gamRE = config.gRE*mub/(hbar*ele); % [1/(s.T)]
-config.tz = config.d; % [m], FiM thickness
+config.tz = 0.4e-9; % [m], independent FiM thickness input
 config.musRE = 7.63*mub; % [J/T], RE magnetic moment per atom
 config.musTM = 2.217*mub; % [J/T], TM magnetic moment per atom
-config.msRE = config.musRE/config.d^3; % [A/m], RE saturation magnetization
-config.msTM = config.musTM/config.d^3; % [A/m], TM saturation magnetization
-if config.DMIenable
-    config.Dsim = 128e-6*ele; % [J], DMI
-else
-    config.Dsim = 0;
-end
+config.Dsim = 128e-6*ele; % [J], nominal DMI; enable flag gates effective value
 config.alp = 0.02; % Gilbert damping
 
 %% electrical parameters
@@ -61,9 +53,6 @@ config.Hext = [0, 0, 0e-3]; % [T], external field
 config.SOT_DLT = 1; % enable SOT damping-like torque
 config.SOT_FLT = 0; % disable SOT field-like torque
 config.psjSHE = [0, 1, 0]; % spin flux polarization
-config.psjSHEx = config.psjSHE(1);
-config.psjSHEy = config.psjSHE(2);
-config.psjSHEz = config.psjSHE(3);
 config.thetaSH = 0.2; % spin Hall angle
 config.chi = 0; % FLT/DLT ratio
 
@@ -71,15 +60,8 @@ config.chi = 0; % FLT/DLT ratio
 config.STT_DLT = 0; % disable STT damping-like torque
 config.STT_FLT = 0; % disable STT field-like torque
 config.psjSTT = [0, 0, 1]; % spin flux polarization
-config.psjSTTx = config.psjSTT(1);
-config.psjSTTy = config.psjSTT(2);
-config.psjSTTz = config.psjSTT(3);
 config.etaSTT = 0.8; % spin Hall angle
 config.chiSTT = 0; % FLT/DLT ratio
-[config.BDSOTRE, config.BDSOTTM, config.BFSOTRE, config.BFSOTTM, ...
-    config.BDSTTRE, config.BDSTTTM, config.BFSTTRE, config.BFSTTTM] = ...
-    astro_torque_coefficients(config, hbar);
-
 %% other parameters
 config.T = 100; % [K]
 
@@ -87,4 +69,8 @@ config.gpusave = 1e-12; % [s], GPU run chunk duration
 config.gpurun_number = 2;
 config.tstep = 2e-16; % [s]
 config.savetstep = 100; % integration steps between saved states
+config.atom_distribution = []; % optional fixed W-by-L site matrix
+config.initial_state = []; % optional W-by-L-by-3 Cartesian unit spins
+config.rng_seed = []; % []: legacy shuffle policy; integer: CPU/GPU seed
+config.distribution_file = 'atomtypee.mat';
 end

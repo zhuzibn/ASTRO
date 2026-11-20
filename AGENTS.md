@@ -10,7 +10,9 @@ Read `audit.md` for the current architecture, risks, and audit evidence.
 
 ## Important Entry Points
 
-- `main.m`: top-level simulation and parameter definition.
+- `main.m`: thin default caller; custom inputs go through `astro_run` and `astro_default_config`.
+- `astro_validate_config.m`: canonical input whitelist and one-time derived coefficients.
+- `astro_run.m`: function-local orchestration, named input loads, source/RNG records and protected persistence.
 - `constantfile.m`: physical constants.
 - `systemgeneration.m`: atom distribution and initial spin state.
 - `distrib.m`: random or fixed RE/TM site distribution.
@@ -54,21 +56,21 @@ Main simulation:
 matlab -batch "run('main.m')"
 ```
 
-This uses `rng('shuffle')` and writes an explicit `astro_result` schema to
-root `final.mat` by default. To avoid overwriting `final.mat`, set an output
-path before running:
+This uses the default random policy and writes schema-2 `astro_result` to
+`final.mat`. Existing files fail before integration; there is no overwrite option.
+Choose a fresh path in an existing parent directory before running:
 
 ```bash
 matlab -batch "astro_output_file=fullfile(tempdir,'astro-production-result.mat'); run('main.m')"
 ```
 
-Quick deterministic benchmark:
+Quick deterministic candidate benchmark (fresh output directory):
 
 ```bash
 matlab -batch "run('benchmark/run_baseline_benchmark.m')"
 ```
 
-Current-size deterministic benchmark:
+Current-size deterministic candidate benchmark:
 
 ```bash
 matlab -batch "benchmark_mode='current'; run('benchmark/run_baseline_benchmark.m')"
@@ -78,6 +80,17 @@ Compare a future benchmark result:
 
 ```bash
 matlab -batch "addpath('benchmark'); passed=compare_to_baseline('path/to/future_result.mat'); assert(passed)"
+```
+
+The candidate mode selects `benchmark/baseline/<mode>/output/baseline_result.mat`.
+A missing reference is an error; quick currently has only an accepted input.
+Use an explicit second reference-file argument only for deliberate repeat or
+fixture comparisons, which do not promote either file.
+
+CPU-only benchmark comparison and output-protection checks:
+
+```bash
+matlab -batch "run('tests/run_benchmark_tests.m')"
 ```
 
 Deterministic invariant smoke checks:
@@ -100,6 +113,30 @@ matlab -batch "run('tests/run_torque_tests.m')"
 
 No build command, unit-test framework, lint command, or CI workflow is
 currently defined.
+
+## Production API and ownership
+
+- `astro_run(cfg,output_file)` validates every editable field before integration.
+  Omitted output requests caller-relative `final.mat`; `''` is in memory.
+- Bind factory/constants, scripts and helpers to the executing tree. Restore
+  caller cwd/path/CPU and GPU RNG states and reuse the current GPU without reset.
+- Derive gamma, magnetization, polarization components, torques and counts only
+  in `astro_validate_config`. Keep `tz` independent of `d`, nominal DMI distinct
+  from the flag-gated effective value, and every numeric default unchanged.
+- Load named distribution/restart variables and validate full arrays, dimensions
+  and unit spins before GPU work. Preserve the historical random draw before
+  replacing an explicitly supplied site matrix. Distribution save-only runs
+  publish a fresh file and stop with `ASTRO:DistributionSaved`.
+- Use `astro_output_path`/`astro_save_payload` for production/distribution saves.
+  Resolve real ancestors, protect baseline storage and active inputs, refuse
+  existing destinations and publish exclusively after a second guard check.
+- Schema 2 source paths/hashes and Git probes refer to the executing root; do
+  not inherit ancestor Git identity. Capture CPU/GPU RNG states and input hashes.
+- Benchmark candidates call `astro_run` in memory. Keep benchmark version 1.0
+  and its exact comparison-field inventory; add production provenance separately.
+- Run `tests/run_interface_tests.m` for configuration/output/schema changes.
+  Old captures and retention checks belong in `tests/check_prechange_captures.m`.
+  These do not establish stochastic ensemble or material/crystal validity.
 
 ## Numerical and Domain Conventions
 
@@ -124,8 +161,17 @@ currently defined.
 - Treat `benchmark/baseline/` as accepted regression data.
 - Read `benchmark/README.md` and baseline metadata before changing benchmark
   behavior.
-- Both quick and current benchmark modes overwrite the same result, figures,
-  and metadata. Preserve accepted artifacts before exploratory runs.
+- Ordinary runs allocate fresh `benchmark/candidates/<mode>/<unique-run>/`
+  directories; caller-selected `benchmark_output_root` must also be fresh and
+  outside `benchmark/baseline/`. Do not bypass destination protection.
+- Quick and current fixed inputs and accepted outputs live under separate
+  `benchmark/baseline/<mode>/` directories. Missing inputs/references must fail;
+  ordinary runs must not regenerate or promote them.
+- Preserve the original shared-layout artifacts as a legacy archive. Their
+  mode-specific copies and SHA-256 hashes are recorded in
+  `benchmark/baseline/preservation_manifest.json`.
+- Comparison must gate every saved trajectory sample and timestamp, validate
+  recorded input compatibility, and recompute invariants from raw arrays.
 - Do not update baseline artifacts as a side effect of unrelated work.
 - Do not change comparison tolerances without recorded cross-platform
   evidence and explicit approval.
@@ -140,10 +186,8 @@ currently defined.
 
 Do not modify these without explicit task scope:
 
-- `benchmark/baseline/input/*.mat`
-- `benchmark/baseline/output/*.mat`
-- `benchmark/baseline/figures/*`
-- `benchmark/baseline/baseline_metadata.md`
+- Accepted artifacts and preservation hashes under `benchmark/baseline/`,
+  including the mode directories and original shared-layout archive
 - `docs/atomistic_model-2D.pptx`
 - `LICENSE`
 
@@ -176,7 +220,8 @@ unless the user approves the operation.
 - Update `audit.md` or project instructions only when repository facts change.
 - Mark uncertain commands or behavior as tentative rather than guessing.
 - Production output stores one top-level `astro_result` variable with schema
-  version `1.0`; do not restore complete-workspace saves without explicit
+  version `2.0`; keep nominal/effective configuration, units, sampling, source/Git,
+  input identities and CPU/GPU RNG state explicit. Do not restore complete-workspace saves without explicit
   compatibility scope.
 
 ## Repository Modification Workflow

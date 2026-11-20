@@ -1,4 +1,4 @@
-% Reproducible regression baseline for the current ASTRO simulation path.
+% Reproducible regression candidate for the current ASTRO simulation path.
 %
 % Quick mode (default):
 %   run('benchmark/run_baseline_benchmark.m')
@@ -19,25 +19,44 @@ benchmark_version = '1.0';
 benchmark_script = mfilename('fullpath');
 benchmark_dir = fileparts(benchmark_script);
 repo_root = fileparts(benchmark_dir);
-input_dir = fullfile(benchmark_dir, 'baseline', 'input');
+addpath(benchmark_dir);
+input_dir = fullfile(benchmark_dir, 'baseline', benchmark_mode, 'input');
 if exist('benchmark_output_root', 'var') && ~isempty(benchmark_output_root)
-    benchmark_output_root = char(benchmark_output_root);
-    output_dir = fullfile(benchmark_output_root, 'output');
-    figure_dir = fullfile(benchmark_output_root, 'figures');
-    metadata_file = fullfile(benchmark_output_root, 'benchmark_metadata.md');
-    output_file = fullfile(output_dir, 'benchmark_result.mat');
+    benchmark_paths = benchmark_candidate_paths(benchmark_mode, benchmark_output_root);
 else
-    output_dir = fullfile(benchmark_dir, 'baseline', 'output');
-    figure_dir = fullfile(benchmark_dir, 'baseline', 'figures');
-    metadata_file = fullfile(benchmark_dir, 'baseline', 'baseline_metadata.md');
-    output_file = fullfile(output_dir, 'baseline_result.mat');
+    benchmark_paths = benchmark_candidate_paths(benchmark_mode);
 end
+output_dir = benchmark_paths.output_dir;
+figure_dir = benchmark_paths.figure_dir;
+metadata_file = benchmark_paths.metadata_file;
+output_file = benchmark_paths.output_file;
 addpath(repo_root);
 astro_defaults = astro_default_config();
 
-if ~exist(input_dir, 'dir'), mkdir(input_dir); end
-if ~exist(output_dir, 'dir'), mkdir(output_dir); end
-if ~exist(figure_dir, 'dir'), mkdir(figure_dir); end
+if strcmp(benchmark_mode, 'current')
+    natomW = astro_defaults.natomW;
+    natomL = astro_defaults.natomL;
+else
+    natomW = 3;
+    natomL = 5;
+end
+atomtype_file = fullfile(input_dir, 'baseline_atomtype.mat');
+if ~isfile(atomtype_file)
+    error('ASTRO:MissingBenchmarkInput', ...
+        'Accepted fixed input is missing; restore it explicitly: %s', atomtype_file);
+end
+fixed_input = load(atomtype_file);
+required_input = {'atomtype_', 'natomW', 'natomL', 'compositionn', 'seed_used'};
+if ~all(isfield(fixed_input, required_input)) || ...
+        fixed_input.natomW ~= natomW || fixed_input.natomL ~= natomL || ...
+        fixed_input.compositionn ~= astro_defaults.compositionn
+    error('ASTRO:InvalidBenchmarkInput', ...
+        'Fixed atom distribution metadata does not match benchmark mode.');
+end
+astro_validate_atom_distribution(fixed_input.atomtype_, natomW, natomL, ...
+    astro_defaults.compositionn);
+mkdir(output_dir);
+mkdir(figure_dir);
 
 git_commit = benchmark_command_output(sprintf('git -C "%s" rev-parse HEAD', repo_root));
 git_branch = benchmark_command_output(sprintf('git -C "%s" branch --show-current', repo_root));
@@ -73,27 +92,6 @@ catch gpu_error
     gpu_info.error = gpu_error.message;
 end
 
-% Save both distributions so neither benchmark mode depends on future RNG
-% implementation details. baseline_atomtype.mat is the primary 20x30 input.
-current_input_file = fullfile(input_dir, 'baseline_atomtype.mat');
-quick_input_file = fullfile(input_dir, 'baseline_atomtype_quick.mat');
-benchmark_ensure_atomtype(current_input_file, astro_defaults.natomW, ...
-    astro_defaults.natomL, astro_defaults.compositionn, 104729, ...
-    'Fixed 20x30 ASTRO baseline distribution; 1=RE/Gd, 0=TM/FeCo.');
-benchmark_ensure_atomtype(quick_input_file, 3, 5, ...
-    astro_defaults.compositionn, 104730, ...
-    'Fixed 3x5 ASTRO quick baseline distribution; 1=RE/Gd, 0=TM/FeCo.');
-
-if strcmp(benchmark_mode, 'current')
-    natomW = astro_defaults.natomW;
-    natomL = astro_defaults.natomL;
-    atomtype_file = current_input_file;
-else
-    natomW = 3;
-    natomL = 5;
-    atomtype_file = quick_input_file;
-end
-
 benchmark_ran = false;
 benchmark_elapsed_seconds = NaN;
 benchmark_warning = '';
@@ -108,69 +106,18 @@ try
             'solver path requires gpuArray support.']);
     end
 
-    %% Shared production defaults from astro_default_config.m
-    constantfile;
-    clear gam
-    astro_default_fields = fieldnames(astro_defaults);
-    astro_conditional_fields = {'natom_mc_W', 'natom_mc_L', ...
-        'fixededgeL', 'mxleft', 'myleft', 'mzleft', 'mxright', ...
-        'myright', 'mzright'};
-    for astro_default_index = 1:numel(astro_default_fields)
-        astro_default_name = astro_default_fields{astro_default_index};
-        if ~ismember(astro_default_name, astro_conditional_fields)
-            eval([astro_default_name ' = astro_defaults.(astro_default_name);']);
-        end
+    % The production API owns validation, initialization and integration.
+    benchmark_config=astro_defaults;
+    benchmark_config.natomW=natomW;benchmark_config.natomL=natomL;
+    benchmark_config.atom_distribution=fixed_input.atomtype_;
+    benchmark_config.rng_seed=104729;
+    [~,benchmark_effective]=astro_validate_config(benchmark_config);
+    benchmark_fields=fieldnames(benchmark_effective);
+    for benchmark_index=1:numel(benchmark_fields)
+        benchmark_name=benchmark_fields{benchmark_index};
+        eval([benchmark_name '=benchmark_effective.(benchmark_name);']);
     end
-    clear astro_default_fields astro_default_index astro_default_name ...
-        astro_conditional_fields
-    if strcmp(benchmark_mode, 'current')
-        natomW = astro_defaults.natomW;
-        natomL = astro_defaults.natomL;
-    else
-        natomW = 3;
-        natomL = 5;
-    end
-    natom = natomW*natomL;
-    if dipolemode == 3
-        natom_mc_W = astro_defaults.natom_mc_W;
-        natom_mc_L = astro_defaults.natom_mc_L;
-    end
-    if enablefixedge
-        fixededgeL = astro_defaults.fixededgeL;
-        mxleft = astro_defaults.mxleft;
-        myleft = astro_defaults.myleft;
-        mzleft = astro_defaults.mzleft;
-        mxright = astro_defaults.mxright;
-        myright = astro_defaults.myright;
-        mzright = astro_defaults.mzright;
-    end
-
-    % Run the existing generation script, then replace its random atom
-    % distribution and rebuild the same initial-state formula deterministically.
-    rng(104729, 'twister');
-    systemgeneration;
-    fixed_input = load(atomtype_file);
-    if fixed_input.natomW ~= natomW || fixed_input.natomL ~= natomL || ...
-            fixed_input.compositionn ~= compositionn
-        error('Fixed atom distribution metadata does not match benchmark mode.');
-    end
-    atomtype_ = astro_validate_atom_distribution(fixed_input.atomtype_, ...
-        natomW, natomL, compositionn);
-    seed_used = fixed_input.seed_used;
-    [mx_init, my_init, mz_init] = astro_initial_spin_state( ...
-        atomtype_, natomW, natomL, dwcalc);
-
-    gpusteps = round(gpusave/tstep);
-    runtime = gpurun_number*gpusave;
-    totstep = round(runtime/tstep);
-    t = (0:savetstep:totstep)*tstep;
-    if mod(gpusteps, savetstep) ~= 0
-        error('gpusteps must be an integer multiple of savetstep.');
-    end
-    final_m_savestep = numel(t);
-    if (SOT_DLT || SOT_FLT) && rk4 ~= 1
-        error('Only RK4 is implemented for spin-torque-driven runs.');
-    end
+    seed_used=fixed_input.seed_used;
 
     enabled_terms = struct( ...
         'exchange', true, ...
@@ -192,10 +139,21 @@ try
         'jcSTT', jcSTT, 'thetaSH', thetaSH, 'etaSTT', etaSTT, ...
         'psjSHE', psjSHE, 'psjSTT', psjSTT, 'dwcalc', dwcalc);
 
-    solver_timer = tic;
-    integrate_llg;
-    benchmark_elapsed_seconds = toc(solver_timer);
-    benchmark_ran = true;
+    production_result=astro_run(benchmark_config,'');
+    mmx=production_result.trajectory.mx;mmy=production_result.trajectory.my;
+    mmz=production_result.trajectory.mz;t=production_result.trajectory.t;
+    atomtype_=production_result.atom_distribution.atomtype_;
+    mx_init=production_result.initial_state.mx;my_init=production_result.initial_state.my;
+    mz_init=production_result.initial_state.mz;
+    production_provenance=production_result.provenance;
+    production_provenance.requested_configuration=production_result.requested_configuration;
+    production_provenance.effective_configuration=production_result.effective_configuration;
+    production_provenance.units=production_result.units;
+    production_provenance.solver=production_result.solver;
+    production_provenance.benchmark_input=struct('path',astro_resolve_path(atomtype_file), ...
+        'sha256',astro_sha256(atomtype_file));
+    benchmark_elapsed_seconds=production_provenance.integration_seconds;
+    benchmark_ran=true;
 
     final_mx = mmx(:, :, end);
     final_my = mmy(:, :, end);
@@ -228,7 +186,7 @@ try
         'avg_mz_time', 'avg_mx_final', 'avg_my_final', 'avg_mz_final', ...
         'enabled_terms', 'parameter_snapshot', 'benchmark_elapsed_seconds', ...
         'array_size', 'gd_site_count', 'tm_site_count', ...
-        'avg_gd_spin_time', 'avg_tm_spin_time');
+        'avg_gd_spin_time', 'avg_tm_spin_time', 'production_provenance');
 
     benchmark_create_figures(figure_dir, atomtype_, mx_init, my_init, ...
         mz_init, final_mx, final_my, final_mz, t, avg_mx_time, ...
@@ -238,7 +196,7 @@ try
         timestamp, git_commit, git_branch, matlab_version, gpu_info, ...
         operating_system, exact_command, natomW, natomL, atomtype_file, ...
         output_file, figure_dir);
-    fprintf('ASTRO %s baseline completed in %.6f seconds.\n', ...
+    fprintf('ASTRO %s candidate completed in %.6f seconds.\n', ...
         benchmark_mode, benchmark_elapsed_seconds);
     fprintf('Result: %s\n', output_file);
 catch benchmark_error
@@ -256,29 +214,6 @@ text = strtrim(text);
 if status ~= 0
     text = 'unavailable';
 end
-end
-
-function benchmark_ensure_atomtype(file_path, natomW, natomL, ...
-        compositionn, seed_used, description)
-if exist(file_path, 'file')
-    fixed = load(file_path);
-    required = {'atomtype_', 'natomW', 'natomL', 'compositionn', ...
-        'seed_used', 'description'};
-    if ~all(isfield(fixed, required)) || fixed.natomW ~= natomW || ...
-            fixed.natomL ~= natomL || fixed.compositionn ~= compositionn
-        error('Existing fixed atom distribution is incompatible: %s', file_path);
-    end
-    return
-end
-old_rng = rng;
-rng(seed_used, 'twister');
-natom = natomW*natomL;
-gd_indices = randperm(natom, round(natom*compositionn));
-atomtype_ = zeros(natomW, natomL);
-atomtype_(gd_indices) = 1;
-rng(old_rng);
-save(file_path, 'atomtype_', 'natomW', 'natomL', 'compositionn', ...
-    'seed_used', 'description');
 end
 
 function [gd_average, tm_average] = benchmark_sublattice_averages( ...
@@ -366,7 +301,7 @@ if fid < 0
     error('Could not write metadata file: %s', file_path);
 end
 cleanup = onCleanup(@() fclose(fid));
-fprintf(fid, '# ASTRO Baseline Metadata\n\n');
+fprintf(fid, '# ASTRO Candidate Metadata\n\n');
 fprintf(fid, '- Benchmark date/time: `%s`\n', timestamp);
 fprintf(fid, '- Git commit: `%s`\n', commit);
 fprintf(fid, '- Git branch: `%s`\n', branch);
@@ -405,18 +340,14 @@ else
 end
 fprintf(fid, '- Missing quantities: energy is not computed by current ASTRO output.\n');
 fprintf(fid, '\n## Deviations From `main.m`\n\n');
-fprintf(fid, ['- The runner does not execute `main.m` because it starts with ' ...
-    '`clear all` and `rng(''shuffle'')`.\n']);
-fprintf(fid, ['- It loads `astro_default_config.m`, runs the existing ' ...
-    '`systemgeneration.m`, then replaces the random `atomtype_` with the ' ...
-    'fixed input and rebuilds the same initial-state formula.\n']);
-fprintf(fid, ['- It calls the unchanged `integrate_llg.m`, `field_calc.m`, and ' ...
-    '`dipole_calc.m` path.\n']);
+fprintf(fid, '- The runner calls `astro_run` with explicit fixed inputs; `main` remains a default caller.\n');
+fprintf(fid, '- The API preserves the random draw before fixed-site replacement and uses the same initializer.\n');
+fprintf(fid, '- The API executes the shared integrator and unchanged field/torque mathematics.\n');
 fprintf(fid, ['- It saves an explicit benchmark MAT-file instead of the root-level ' ...
     '`final.mat`; no `final.mat` is required or overwritten.\n']);
 fprintf(fid, ['- Quick mode changes only lattice size from `20 x 30` to `3 x 5`; ' ...
     'all listed physics and time settings remain unchanged.\n']);
 fprintf(fid, '\n## Interpretation\n\n');
-fprintf(fid, ['This is a regression baseline for current code behavior. It is not ' ...
+fprintf(fid, ['This is a regression candidate for current code behavior. It is not ' ...
     'a proof or full validation of the physics.\n']);
 end

@@ -2,3 +2,7 @@
 /plot_dat_proc/
 .omo/
 .sisyphus/
+.venv/
+.ruff_cache/
+**/__pycache__/
+/benchmark/candidates/

@@ -2,6 +2,35 @@
 
 ## Source Code Changes
 
+### 2026-11-20 - Validated production runs and retained GPU samples
+
+- Add `astro_run` with one editable input interface and one-time derived values;
+  main and benchmarks call it. Numerical defaults and field/RHS mathematics stay
+  unchanged; input and named-file validation fail before integration.
+- Advance production output to schema 2.0 with requested/effective inputs,
+  source/Git/runtime and CPU/GPU RNG records. Existing destinations, reference
+  aliases and active inputs are protected; publication cannot replace a late
+  writer. There is no overwrite option; callers choose fresh paths or `''`.
+- Retain rolling GPU state and sampled chunk buffers for exercised paths while
+  preserving clocks, fixed-edge behavior and random draws. Dipole mode 1 keeps
+  its legacy storage and pre-existing failure; quick still lacks an accepted
+  trajectory. Accepted artifacts and comparison tolerances are preserved.
+- Validation and compatibility: [interface/storage report](docs/cq-interface-storage.md).
+
+
+### 2026-11-19 - Protect benchmark references and enforce complete comparisons
+
+- Ordinary quick/current benchmarks now allocate fresh candidate directories,
+  reject existing or accepted destinations, and fail on missing fixed inputs.
+- Separated references by mode using byte-identical copies; retained all original
+  accepted artifacts and recorded SHA-256 hashes. Quick has no accepted output
+  and reports a missing reference rather than generating one.
+- Fixed false passes caused by checking only final states and stored summaries:
+  comparisons now enforce complete trajectories, timestamp values and sampling,
+  recorded input compatibility, finite arrays, and recomputed spin invariants.
+- Added CPU-only positive/corruption/path/preservation regression checks while
+  retaining the existing spin tolerances and production physics.
+
 ### 2026-09-10 - Make field-like torque controls independent
 
 - Separated species-resolved SOT and STT reference amplitudes from the

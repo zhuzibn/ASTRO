@@ -19,7 +19,7 @@ run(fullfile(repo_root, 'benchmark', 'run_baseline_benchmark.m'));
 
 result_file = fullfile(benchmark_output_root, 'output', 'benchmark_result.mat');
 fixed_atomtype_file = fullfile(repo_root, 'benchmark', 'baseline', ...
-    'input', 'baseline_atomtype_quick.mat');
+    'quick', 'input', 'baseline_atomtype.mat');
 
 result = load(result_file);
 fixed_atomtype = load(fixed_atomtype_file);
@@ -239,6 +239,7 @@ config.gpusteps = 1;
 config.runtime = config.tstep;
 config.totstep = 1;
 config.final_m_savestep = 2;
+config.savetstep = 1;
 
 atomtype_ = [0 1; 1 0];
 mx_init = ones(2, 2);
@@ -257,7 +258,7 @@ t = [0, config.runtime];
 output_file = [tempname, '.mat'];
 
 astro_result = astro_build_production_result(config, atomtype_, mx_init, ...
-    my_init, mz_init, mmx, mmy, mmz, t, 0, output_file);
+    my_init, mz_init, mmx, mmy, mmz, t, 0, output_file, config, struct('fixture',true));
 save(output_file, 'astro_result');
 
 saved_variables = whos('-file', output_file);
@@ -272,7 +273,7 @@ required_sections = {'schema_name', 'schema_version', 'configuration', ...
     'provenance'};
 assert_smoke(all(isfield(result, required_sections)), ...
     'Production result schema is missing required top-level sections.');
-assert_smoke(strcmp(result.schema_version, '1.0'), ...
+assert_smoke(strcmp(result.schema_version, '2.0'), ...
     'Production result schema version changed unexpectedly.');
 assert_smoke(isequal(result.atom_distribution.atomtype_, atomtype_), ...
     'Production result atom distribution changed.');

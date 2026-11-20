@@ -1,0 +1,49 @@
+{
+  "artifacts": [
+    {
+      "legacy_path": "baseline_metadata.md",
+      "mode_path": "current/baseline_metadata.md",
+      "sha256": "34b610256a85999889391e98e932542182fedb7068cab0dd730b82f0338b0791"
+    },
+    {
+      "legacy_path": "output/baseline_result.mat",
+      "mode_path": "current/output/baseline_result.mat",
+      "sha256": "69366c60e8deea7e330bb484e04732420f7bef547282baa2b4e4bee9a66d6c9c"
+    },
+    {
+      "legacy_path": "figures/atomtype_matrix.png",
+      "mode_path": "current/figures/atomtype_matrix.png",
+      "sha256": "0c81314c13e74ab6a272a9c86d69c4c84b06fee8a76cd20712fb38b7e922584c"
+    },
+    {
+      "legacy_path": "figures/average_spin_vs_time.png",
+      "mode_path": "current/figures/average_spin_vs_time.png",
+      "sha256": "91730894c92a3b6d225f13fc573704ef439cd03f14bfaf0d928fcf6dd22f38ef"
+    },
+    {
+      "legacy_path": "figures/final_mz.png",
+      "mode_path": "current/figures/final_mz.png",
+      "sha256": "6f04f7c5deef1ff6234183449525b0ebe0bffd52e011ba16c42f0f834d99c4f8"
+    },
+    {
+      "legacy_path": "figures/initial_mz.png",
+      "mode_path": "current/figures/initial_mz.png",
+      "sha256": "767169de8a4d3fb5462776c151ee7128cab553c482f6e4d61c49e8269119fefd"
+    },
+    {
+      "legacy_path": "figures/spin_norm_histogram.png",
+      "mode_path": "current/figures/spin_norm_histogram.png",
+      "sha256": "d7b3d5dffc3e448bd85f28931cbc4c5d7daf1321d53bc7d0cd88469381848be2"
+    },
+    {
+      "legacy_path": "input/baseline_atomtype.mat",
+      "mode_path": "current/input/baseline_atomtype.mat",
+      "sha256": "ac50f35db329f181419326358c79cd84e1565348d892aeeb85b68be9994ce1dd"
+    },
+    {
+      "legacy_path": "input/baseline_atomtype_quick.mat",
+      "mode_path": "quick/input/baseline_atomtype.mat",
+      "sha256": "a4d630bbdaaf9e01cd8d5f549ec628cf578b02c000f8268939cbc10df6250952"
+    }
+  ]
+}

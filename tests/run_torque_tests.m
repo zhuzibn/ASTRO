@@ -15,7 +15,7 @@ fprintf('ASTRO deterministic LLGS torque checks passed.\n');
 
 function assert_torque_flags_are_independent()
 constantfile;
-base = astro_default_config();
+[~,base] = astro_validate_config(astro_default_config());
 base.jcSOT = 2e11;
 base.jcSTT = 1e11;
 base.chi = 0.5;
