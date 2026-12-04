@@ -55,6 +55,7 @@ if ~all(isfield(fixed_input, required_input)) || ...
 end
 astro_validate_atom_distribution(fixed_input.atomtype_, natomW, natomL, ...
     astro_defaults.compositionn);
+benchmark_paths = benchmark_claim_directory(benchmark_mode, benchmark_paths.root);
 mkdir(output_dir);
 mkdir(figure_dir);
 

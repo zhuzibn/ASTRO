@@ -23,6 +23,23 @@ state and sampled buffers replace dense histories for exercised paths. The
 default/field/torque mathematics and accepted data remain fixed. Mode 1 retains
 its pre-existing failure/dense path, and quick has no accepted trajectory.
 
+CQ-01/CQ-04 repair, 2026-12-03: benchmark directories are exclusively claimed
+before GPU work; a competing two-worker claim test passed. Full-input contracts
+and a read-only, hash-checked two-mode loader are implemented. The quick repeat,
+pre/post current replay and historical current comparisons have zero numerical
+differences at existing tolerances. The user explicitly accepted the
+[reviewed references and contracts](docs/cq01-cq04-reference-review.md); 11 additive
+files are registered and default comparison passes for both modes. The current
+contract records verified replay inputs, not recovered historical metadata.
+All 25 root MATLAB files and 18 prior reference artifacts remain byte-identical.
+
+CQ-03 scope update, 2026-12-03: the user explicitly deferred all dipole
+implementation to future work. The existing non-dipole (`dipolemode=0`) schema-2
+result/storage contract is verified and adopted; [the scope review](docs/cq03-nondipole-scope.md)
+records a fresh saved-result check and preservation hashes. No solver, field,
+storage, schema or baseline code/data changed. Legacy mode 1's failure and dense
+path remain deferred, not repaired.
+
 ## Executive Summary
 
 ASTRO is a MATLAB/GPU atomistic spin-dynamics model for a 2D ferrimagnetic
@@ -187,7 +204,8 @@ matlab -batch "run('benchmark/run_baseline_benchmark.m')"
 
 This runs the deterministic `3 x 5` case into a fresh
 `benchmark/candidates/quick/<unique-run>/` directory. Quick has a fixed accepted
-input but no accepted output; comparison reports the missing reference.
+input and an explicitly accepted output since 2026-12-03; default comparison
+uses the accepted quick full-input contract.
 
 ### Current-size Regression Benchmark
 
@@ -204,6 +222,11 @@ is a byte-identical copy under `benchmark/baseline/current/`.
 ```bash
 matlab -batch "addpath('benchmark'); passed=compare_to_baseline('path/to/future_result.mat'); assert(passed)"
 ```
+
+Default comparison verifies the accepted manifest and full-input contracts for
+both modes. For a deliberately limited historical check, supply
+`'benchmark/baseline/current/output/baseline_result.mat'` as the second argument;
+that explicit legacy comparison gates only historically recorded inputs.
 
 The future result must use the benchmark output schema. The comparison selects
 the reference by mode and gates all saved spin samples and timestamps, recorded
@@ -320,7 +343,8 @@ Ordered by expected risk reduction:
 The following phase-2 proposal is historical. As of 2026-11-19, ordinary runs
 use fresh candidate directories; the current-size reference has been checked
 with the strengthened comparator. See the linked completion report for current
-commands and remaining quick-reference limitations.
+commands; the 2026-12-03 accepted quick/full-input follow-up is documented in
+[its completion report](docs/cq01-cq04-reference-review.md).
 
 Recommended branch:
 

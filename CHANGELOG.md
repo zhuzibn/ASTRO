@@ -2,6 +2,18 @@
 
 ## Source Code Changes
 
+### 2026-12-03 - Enforce benchmark ownership and full reference inputs
+
+- Benchmark callers exclusively reserve a fresh directory before GPU work, fixing
+  the race in which separate successful path prechecks could share an output.
+- Default comparison now requires a reviewed, hash-checked two-mode manifest and
+  complete replay inputs, including settings omitted from historical snapshots.
+  Explicit legacy MAT comparisons remain available and disclose that limitation.
+- Two quick runs and the current replay match exactly; simulation sources,
+  tolerances and existing reference bytes are unchanged. After explicit review,
+  register the quick reference and both full-input contracts as additive files;
+  default comparisons pass for both modes. [Completion evidence](docs/cq01-cq04-reference-review.md).
+
 ### 2026-11-20 - Validated production runs and retained GPU samples
 
 - Add `astro_run` with one editable input interface and one-time derived values;

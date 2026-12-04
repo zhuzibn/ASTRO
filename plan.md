@@ -1,25 +1,20 @@
-# CQ interface and retained storage: completed
+# ASTRO development plan
 
-Revision 1 was approved on 2026-11-20 and implemented on the existing dirty task
-branch. `astro_run` supplies validated nominal/effective inputs, schema-2 source/
-RNG provenance and protected fresh publication. Main and benchmarks share the
-API. Exercised paths retain rolling GPU state and sampled chunk buffers.
+No active implementation task.
 
-[The completion report](docs/cq-interface-storage.md) preserves the adopted model,
-source locators, decisions, exact commands/results, compatibility and limitations.
-All resolved defaults and seven executable old captures match exactly; the
-accepted current trajectory, clocks and inputs also match exactly. Interface,
-minimum-chunk/dense sampling, field/torque, comparator and smoke checks pass.
-No equations, defaults or accepted artifacts changed; no commits or pushes.
+Completed 2026-12-03: CQ-01/CQ-04 repair and separately approved reference
+registration. Both default regression modes pass; benchmark output ownership is
+exclusive; simulation sources and all prior baseline files are unchanged.
+See the [completion report](docs/cq01-cq04-reference-review.md) for approvals,
+model/source boundaries, accepted hashes, exact checks and retained limitations.
 
-## Separate unresolved work
+Earlier interface/storage work remains documented in
+[its completion report](docs/cq-interface-storage.md). Material/crystal attribution,
+unsupported solver modes and the pre-existing dipole-mode-1 failure remain
+outside these completed tasks; no new implementation is authorized here.
 
-- Quick has no accepted trajectory. Acceptance requires separate authorization;
-  candidate smoke/repeat checks cannot establish it.
-- Dipole mode 1 keeps its pre-existing missing-field failure and legacy dense
-  storage because no executable old capture was available. Other thermal,
-  dipole and fixed-edge checks establish execution equivalence, not physical
-  or stochastic-ensemble validity.
-- Exact material/crystal/shell/DMI attribution remains REFERENCE MISSING.
-  Unsupported Heun/PC4, broader physics validation and post-processing portability
-  remain separate work. Historical accepted metadata omissions remain historical.
+Completed 2026-12-03: [CQ-03 non-dipole contract review](docs/cq03-nondipole-scope.md).
+The existing `dipolemode=0` result/storage contract is adopted. Per the user's
+explicit instruction, all dipole implementation (modes 1–3) is deferred to future
+work; the legacy branches remain unchanged. No dipole implementation plan is
+active or approved, and no code modification is needed for this scope update.

@@ -13,26 +13,31 @@ AFM: [Phys. Rev. B 109, 134433 (2024)]
 
 Production simulation defaults are defined in `astro_default_config.m` and
 validated and resolved by `astro_run`, called by both `main.m` and the benchmark runner. Benchmark runs override
-only the fixed atom distribution and output path; quick mode also overrides
+the fixed atom distribution, RNG seed and output path; quick mode also overrides
 the lattice size.
 
 Ordinary benchmark runs write to fresh, ignored
 `benchmark/candidates/<quick|current>/<unique-run>/` directories. Accepted
-references are separated by mode; current has an accepted trajectory, while
-quick currently has only its fixed input. Original accepted artifacts remain
-unchanged. See [benchmark/README.md](benchmark/README.md) for paths, explicit
+references are separated by mode. Each candidate exclusively claims its run
+directory before GPU work, so competing callers cannot share it. Current retains
+its historical accepted trajectory; quick and the complete-input contracts for
+both modes were explicitly accepted on 2026-12-03. Default comparison verifies
+the [accepted manifest](benchmark/baseline/acceptance_manifest.json), complete
+inputs and all saved samples. [Acceptance evidence](docs/cq01-cq04-reference-review.md)
+distinguishes the current replay contract from omitted historical metadata.
+Original accepted artifacts remain unchanged. See [benchmark/README.md](benchmark/README.md) for paths, explicit
 output selection, comparison tolerances, and missing-reference behavior.
 
 Run the CPU-only benchmark comparator and output-protection checks:
 
 ```bash
-matlab -batch "run('tests/run_benchmark_tests.m')"
+matlab -batch "run('tests/run_benchmark_tests.m'); run('tests/run_reference_contract_tests.m')"
 ```
 
 These checks reject intermediate-state corruption, incorrect timestamps,
 incompatible recorded inputs, invalid arrays, and protected output destinations.
 Comparison enforces every saved spin sample and timestamp. To run and compare
-the accepted current-size case:
+the accepted current-size case with its full-input contract:
 
 ```bash
 matlab -batch "benchmark_mode='current'; run('benchmark/run_baseline_benchmark.m'); assert(compare_to_baseline(output_file))"
@@ -121,9 +126,11 @@ fixed-edge vectors/ranges, finite derived coefficients and file dependencies.
 
 `rng_seed=[]` retains the legacy CPU shuffle policy for ordinary runs; explicit
 seeds set CPU twister and the current GPU generator. The runner restores caller
-cwd, path and CPU/GPU RNG states. Thermal, dipole and fixed-edge paths remain
-experimental. Dipole mode 1 retains its pre-existing missing-field failure;
-execution checks on other branches do not establish physical validity.
+cwd, path and CPU/GPU RNG states. Thermal and fixed-edge paths remain
+experimental. The user deferred all dipole implementation on 2026-12-03; keep
+`dipolemode=0` for the current adopted scope. Legacy modes 1–3 remain unchanged:
+mode 1 still has its missing-field failure, and prior execution checks do not
+establish dipole validity. Future dipole work requires separate scope.
 
 ## Production output
 
@@ -165,7 +172,9 @@ Run API/ownership/provenance checks with:
 run('tests/run_interface_tests.m');
 ```
 
-The integrator now retains two working GPU states and one chunk of requested
-samples for the verified execution paths; dipole mode 1 keeps its legacy dense
-path. See [the interface/storage report](docs/cq-interface-storage.md) for the
-approved model boundary, compatibility changes, measurements and test evidence.
+CQ-03 is implemented for the current non-dipole (`dipolemode=0`) result contract:
+explicit schema/provenance, validated save/load, and two working GPU states plus
+one chunk of requested samples. All dipole implementation is deferred; mode 1's
+legacy dense path is unchanged. See the [scope/evidence review](docs/cq03-nondipole-scope.md)
+and [original interface/storage report](docs/cq-interface-storage.md) for the
+model boundary, measurements and verification limitations.

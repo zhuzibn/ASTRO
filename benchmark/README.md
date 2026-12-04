@@ -49,7 +49,12 @@ matlab -batch "benchmark_output_root=tempname; run('benchmark/run_baseline_bench
 
 Existing destinations and paths inside `benchmark/baseline/` are rejected
 before integration, including canonical path aliases. Select a new directory
-for each run. Clear an explicitly set `benchmark_output_root` to resume automatic
+for each run. After validating the fixed input, `benchmark_claim_directory`
+reserves that directory with an exclusive filesystem creation before GPU access.
+A losing caller cannot write metadata, figures or the MAT result inside it.
+A failed owner leaves its directory for diagnosis; use another fresh path.
+This protects cooperating benchmark callers, not hostile ancestor replacement.
+Clear an explicitly set `benchmark_output_root` to resume automatic
 allocation. Runs only read the mode's accepted fixed input; missing inputs fail
 instead of being regenerated.
 
@@ -58,19 +63,27 @@ instead of being regenerated.
 | Mode | Fixed input | Accepted trajectory |
 |---|---|---|
 | current | `baseline/current/input/baseline_atomtype.mat` | `baseline/current/output/baseline_result.mat` |
-| quick | `baseline/quick/input/baseline_atomtype.mat` | Missing; no quick output has been accepted |
+| quick | `baseline/quick/input/baseline_atomtype.mat` | `baseline/quick/output/baseline_result.mat` |
 
-Current reference figures and metadata live in `baseline/current/`. These are
-byte-identical copies of the accepted current artifacts, including historical
-metadata paths. Original `baseline/input/`, `baseline/output/`,
+Historical current reference figures and `baseline_metadata.md` live in
+`baseline/current/`. These remain byte-identical copies of the original artifacts,
+including historical metadata paths. Original `baseline/input/`, `baseline/output/`,
 `baseline/figures/`, and `baseline/baseline_metadata.md` remain an unchanged
 archive. `baseline/preservation_manifest.json` records original/copy paths and
 SHA-256 hashes. Ordinary runs never promote candidates or write references.
 
-Quick outputs remain candidates until separately reviewed and accepted into
-`baseline/quick/output/baseline_result.mat`, with matching metadata and figures.
-Do not copy a current trajectory into quick mode or treat a missing reference
-as a successful regression.
+On 2026-12-03 the user explicitly accepted the reviewed quick trajectory,
+matching figures/metadata, and full-input contracts for both modes. The
+[acceptance manifest](baseline/acceptance_manifest.json) records the approval
+and artifact hashes; [the completion report](../docs/cq01-cq04-reference-review.md)
+records validation and all 11 additive files. Both modes now support default
+comparison. Existing artifact bytes and preservation hashes remain unchanged.
+
+`current/input_contract.mat` and `current/replay_metadata.md` describe a newly
+verified replay of the unchanged historical trajectory. They do not reconstruct
+its omitted original metadata. `quick/input_contract.mat` accompanies the newly
+accepted quick trajectory. Future quick/current outputs remain candidates until
+separately reviewed; ordinary runs never replace these references.
 
 The runner does not depend on or overwrite root-level `final.mat`.
 
@@ -95,22 +108,44 @@ passed = compare_to_baseline('path/to/future_result.mat');
 assert(passed)
 ```
 
-The candidate's `benchmark_mode` selects the accepted reference. A missing
-reference raises `ASTRO:MissingBaseline`; quick currently has no accepted
-trajectory. For an explicit candidate-repeat comparison or isolated test:
+The candidate's `benchmark_mode` selects a reference through the read-only
+`benchmark_read_reference` loader. Its version-1 acceptance manifest must declare
+exactly current and quick, explicit accepted status and an acceptance record.
+All declared input/result/contract/metadata paths must remain inside reference
+storage and pass SHA-256 checks, including the other mode's inventory. Missing
+manifest/artifacts raise `ASTRO:MissingBaseline`; corrupt records or digests fail.
+Ordinary comparisons never create or accept references.
+
+For an explicit candidate-repeat comparison or isolated test:
 
 ```matlab
 assert(compare_to_baseline('path/to/repeat.mat', 'path/to/reference_candidate.mat'))
 ```
 
-This override does not accept or promote either file. For current mode, generate
-and compare in one invocation:
+When both MAT files carry production provenance, comparison also checks complete
+requested/effective configurations, actual site and initial arrays, units/solver,
+fixed-input identity and initial CPU/GPU RNG policy/state. Invalid or inconsistent
+full-input records fail. If either file is historical, the explicit MAT-file
+comparison announces its limitation and checks the unchanged legacy inventory.
+It does not accept or promote either file. An explicit reference-set directory
+as the second argument exercises the manifest checks in an isolated fixture; it
+does not register that directory as the repository's reference set.
+
+To generate and compare a current candidate against the accepted full-input contract:
 
 ```bash
 matlab -batch "benchmark_mode='current'; run('benchmark/run_baseline_benchmark.m'); assert(compare_to_baseline(output_file))"
 ```
 
-Comparison requires matching schema/mode, recorded parameter snapshots, enabled
+Manifest comparisons require a complete-input candidate and a matching reviewed
+contract. The current contract supplements its old MAT with newly verified replay
+inputs; it never claims those omitted inputs/RNG records were saved historically.
+Derived configuration must agree with the requested values and with legacy
+snapshots. Exact input equality includes inactive settings, independently of
+trajectory tolerances. Full RNG-state equality can expose runtime portability
+differences even when thermal noise is disabled.
+
+Every comparison requires matching schema/mode, recorded parameter snapshots, enabled
 terms, lattice and time settings, solver, boundary, composition, seed, exact atom
 distribution, and initial spin arrays. Both results must contain finite real
 arrays with compatible shapes, unit spin norms at every saved sample, and initial
@@ -141,7 +176,14 @@ Run the CPU-only comparator, corruption, missing-reference/input, destination,
 and preservation checks:
 
 ```bash
-matlab -batch "run('tests/run_benchmark_tests.m')"
+matlab -batch "run('tests/run_benchmark_tests.m'); run('tests/run_reference_contract_tests.m')"
+```
+
+The optional competing-caller check uses two CPU workers (Parallel Computing
+Toolbox required), with no GPU work:
+
+```bash
+matlab -batch "run('tests/run_benchmark_claim_tests.m')"
 ```
 
 ## Fixed Distribution
@@ -185,8 +227,8 @@ The benchmark figures are self-contained and do not use
 - Historical schema 1.0 records selected parameters rather than the complete
   production configuration. Compatibility checks cover every recorded input;
   they cannot reconstruct omitted optional settings from historical runs.
-- No accepted quick trajectory exists; current mode is the accepted numerical
-  regression. Quick supports invariant and explicit candidate-repeat checks.
+- Accepted quick/current references cover these deterministic short cases only;
+  they do not validate experimental optional paths or stochastic ensembles.
 - Width must be reversed when displaying matrix data in the physical
   orientation.
 - The current solver path requires a compatible NVIDIA GPU and MATLAB GPU

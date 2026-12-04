@@ -11,16 +11,19 @@ reference = load(reference_file);
 candidate_file = fullfile(test_root, 'candidate.mat');
 mutated_reference_file = fullfile(test_root, 'mutated_reference.mat');
 
-assert(compare_to_baseline(reference_file));
+if ~isfile(fullfile(test_repo, 'benchmark', 'baseline', 'acceptance_manifest.json'))
+    expect_error(@() compare_to_baseline(reference_file), ...
+        'ASTRO:MissingBaseline', 'missing acceptance manifest');
+end
 assert(compare_to_baseline(reference_file, reference_file));
 
 % A normalized intermediate-only change leaves every final summary untouched.
 candidate = rotate_sample(reference, 2, 1e-8);
 save(candidate_file, '-struct', 'candidate');
-assert(compare_to_baseline(candidate_file));
+assert(compare_to_baseline(candidate_file, reference_file));
 candidate = rotate_sample(reference, 2, 0.1);
 save(candidate_file, '-struct', 'candidate');
-assert(~compare_to_baseline(candidate_file));
+assert(~compare_to_baseline(candidate_file, reference_file));
 
 % Two individually valid clocks can differ by more than the comparison
 % tolerance. This verifies the cross-result clock gate independently.
@@ -79,7 +82,7 @@ for case_index = 1:numel(invalid_cases)
             candidate.mmx = [];
     end
     save(candidate_file, '-struct', 'candidate');
-    expect_error(@() compare_to_baseline(candidate_file), ...
+    expect_error(@() compare_to_baseline(candidate_file, reference_file), ...
         'ASTRO:InvalidBenchmarkResult', case_name);
     save(mutated_reference_file, '-struct', 'candidate');
     expect_error(@() compare_to_baseline(reference_file, mutated_reference_file), ...
@@ -113,7 +116,7 @@ for case_index = 1:numel(incompatible_cases)
             candidate.my_init = candidate.mmy(:, :, 1);
     end
     save(candidate_file, '-struct', 'candidate');
-    assert(~compare_to_baseline(candidate_file), ...
+    assert(~compare_to_baseline(candidate_file, reference_file), ...
         ['Incompatible input passed: ' incompatible_cases{case_index}]);
 end
 
@@ -165,6 +168,16 @@ assert(~isfolder(quick_paths.root) && ~isfolder(current_paths.root));
 custom_paths = benchmark_candidate_paths('quick', fullfile(test_root, 'fresh'));
 assert(strcmp(custom_paths.output_file, ...
     fullfile(custom_paths.root, 'output', 'benchmark_result.mat')));
+% Both callers may precheck the same missing destination; only one can claim it.
+stale_paths = benchmark_candidate_paths('quick', custom_paths.root);
+claimed = benchmark_claim_directory('quick', custom_paths.root);
+assert(strcmp(claimed.root, stale_paths.root) && isfolder(claimed.root));
+sentinel = fullfile(claimed.root, 'sentinel.txt');
+fid = fopen(sentinel, 'w'); assert(fid >= 0); fprintf(fid, 'first owner'); fclose(fid);
+sentinel_hash = file_sha256(sentinel);
+expect_error(@() benchmark_claim_directory('quick', stale_paths.root), ...
+    'ASTRO:BenchmarkOutputExists', 'stale precheck cannot claim another run');
+assert(strcmp(file_sha256(sentinel), sentinel_hash));
 protected_root = fullfile(test_repo, 'benchmark', 'baseline');
 protected_paths = {protected_root, fullfile(protected_root, 'quick', 'new'), ...
     fullfile(protected_root, 'current', '..', 'new')};

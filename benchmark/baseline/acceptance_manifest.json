@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "status": "accepted",
+  "acceptance_record": "User explicitly replied \"approve\" on 2026-12-03 after reviewing the 11-file proposal in docs/cq01-cq04-reference-review.md. Accept the quick reference and supplemental current/quick input contracts; preserve all previous baseline bytes. This is separate from the earlier implementation-plan approval.",
+  "modes": [
+    {
+      "mode": "current",
+      "input": {
+        "path": "current/input/baseline_atomtype.mat",
+        "sha256": "ac50f35db329f181419326358c79cd84e1565348d892aeeb85b68be9994ce1dd"
+      },
+      "result": {
+        "path": "current/output/baseline_result.mat",
+        "sha256": "69366c60e8deea7e330bb484e04732420f7bef547282baa2b4e4bee9a66d6c9c"
+      },
+      "contract": {
+        "path": "current/input_contract.mat",
+        "sha256": "848bdd1085abc0f45d7e582ec5e1f79c0e37ee09c240cf53c1267314fdca41ef"
+      },
+      "metadata": {
+        "path": "current/replay_metadata.md",
+        "sha256": "a0de56f0727baccf027ccc8db92c862a901396c97fa102a8c4328fb76d8ec05c"
+      }
+    },
+    {
+      "mode": "quick",
+      "input": {
+        "path": "quick/input/baseline_atomtype.mat",
+        "sha256": "a4d630bbdaaf9e01cd8d5f549ec628cf578b02c000f8268939cbc10df6250952"
+      },
+      "result": {
+        "path": "quick/output/baseline_result.mat",
+        "sha256": "d499af2369dabc16577a4c4b3dc328c1379d622ff3d8cfd2c39e1bab19e0fa5c"
+      },
+      "contract": {
+        "path": "quick/input_contract.mat",
+        "sha256": "c41e1fdd1837185220ff9b10fc6e102c4f82fb8509d66e1c048b0de8a2124000"
+      },
+      "metadata": {
+        "path": "quick/baseline_metadata.md",
+        "sha256": "76f75376bcce038f33e7bb725b482163781a1f9b0604e41994df98461e943be4"
+      }
+    }
+  ]
+}

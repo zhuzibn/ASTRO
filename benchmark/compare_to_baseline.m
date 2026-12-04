@@ -3,10 +3,10 @@ function passed = compare_to_baseline(future_result_file, baseline_file)
 %
 %   addpath('benchmark')
 %   assert(compare_to_baseline('path/to/future_result.mat'))
-% An optional reference file supports isolated tests and candidate repeats.
+% An optional MAT reference supports candidate repeats or legacy comparisons.
+% An optional reference directory verifies a separately supplied manifest set.
 % Invalid data or a missing reference raises an error; differences return false.
 
-benchmark_dir = fileparts(mfilename('fullpath'));
 if nargin < 1 || isempty(future_result_file)
     error('Provide the path to a future benchmark result MAT-file.');
 end
@@ -20,9 +20,11 @@ tol_spin_norm = 1e-8;
 future = load(future_result_file);
 [future_final_average, future_norm_stats] = validate_result( ...
     future, 'Candidate', tol_avg_spin, tol_spin_norm);
+reference_inputs = [];
 if nargin < 2 || isempty(baseline_file)
-    baseline_file = fullfile(benchmark_dir, 'baseline', future.benchmark_mode, ...
-        'output', 'baseline_result.mat');
+    [baseline_file, reference_inputs] = benchmark_read_reference(future.benchmark_mode);
+elseif isfolder(baseline_file)
+    [baseline_file, reference_inputs] = benchmark_read_reference(future.benchmark_mode, baseline_file);
 end
 if ~isfile(baseline_file)
     error('ASTRO:MissingBaseline', ...
@@ -38,6 +40,16 @@ input_fields = {'benchmark_version', 'benchmark_mode', 'natomW', 'natomL', ...
     'bc', 'rk4', 'compositionn', 'seed_used', 'enabled_terms', ...
     'parameter_snapshot', 'atomtype_', 'mx_init', 'my_init', 'mz_init'};
 inputs_match = true;
+if ~isempty(reference_inputs)
+    inputs_match = isequal(reference_inputs, benchmark_result_inputs(future));
+elseif isfield(future, 'production_provenance') && isfield(baseline, 'production_provenance')
+    inputs_match = isequal(benchmark_result_inputs(baseline), benchmark_result_inputs(future));
+else
+    fprintf('Explicit legacy comparison: full inputs absent; only legacy recorded fields are gated.\n');
+end
+if ~inputs_match
+    fprintf('Incompatible complete benchmark inputs.\n');
+end
 for index = 1:numel(input_fields)
     name = input_fields{index};
     if ~isequal(baseline.(name), future.(name))

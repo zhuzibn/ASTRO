@@ -45,6 +45,10 @@ explicit approval.
 - `rk4=1` is the only supported production solver mode. `rk4=0` and
   `rk4=2` must fail with `ASTRO:UnsupportedSolver`; do not repair or use the
   Heun or predictor-corrector paths without explicit validation scope.
+- Dipole implementation (modes 1–3) is explicitly deferred future work. Current
+  CQ-03 adoption covers `dipolemode=0`; preserve legacy dipole branches unless
+  the user separately requests their implementation. Existing execution evidence
+  does not certify dipole physics.
 - Do not assume GNU Octave compatibility.
 - Do not add dependencies or use the network without approval.
 
@@ -82,15 +86,17 @@ Compare a future benchmark result:
 matlab -batch "addpath('benchmark'); passed=compare_to_baseline('path/to/future_result.mat'); assert(passed)"
 ```
 
-The candidate mode selects `benchmark/baseline/<mode>/output/baseline_result.mat`.
-A missing reference is an error; quick currently has only an accepted input.
-Use an explicit second reference-file argument only for deliberate repeat or
-fixture comparisons, which do not promote either file.
+The candidate mode selects a reviewed entry in
+`benchmark/baseline/acceptance_manifest.json`. Missing registration or artifacts
+are errors. Use an explicit second MAT-file argument for deliberate repeats or
+legacy checks, or a reference-set directory for isolated manifest verification.
+These overrides never promote or register references; legacy checks must disclose
+that complete inputs are unavailable.
 
 CPU-only benchmark comparison and output-protection checks:
 
 ```bash
-matlab -batch "run('tests/run_benchmark_tests.m')"
+matlab -batch "run('tests/run_benchmark_tests.m'); run('tests/run_reference_contract_tests.m')"
 ```
 
 Deterministic invariant smoke checks:
@@ -163,13 +169,22 @@ currently defined.
   behavior.
 - Ordinary runs allocate fresh `benchmark/candidates/<mode>/<unique-run>/`
   directories; caller-selected `benchmark_output_root` must also be fresh and
-  outside `benchmark/baseline/`. Do not bypass destination protection.
+  outside `benchmark/baseline/`. Claim the final directory exclusively with
+  `benchmark_claim_directory` before GPU work or output writes; a precheck alone
+  grants no ownership. Do not bypass destination protection.
 - Quick and current fixed inputs and accepted outputs live under separate
   `benchmark/baseline/<mode>/` directories. Missing inputs/references must fail;
   ordinary runs must not regenerate or promote them.
 - Preserve the original shared-layout artifacts as a legacy archive. Their
   mode-specific copies and SHA-256 hashes are recorded in
   `benchmark/baseline/preservation_manifest.json`.
+- Register accepted reference contracts only after explicit review of concrete
+  artifacts. Keep the acceptance manifest read-only during ordinary runs, require
+  both modes and verify all declared hashes. Supplemental historical contracts
+  describe verified replay inputs, not recovered original missing metadata.
+- Complete-input comparison validates requested/derived configuration, actual
+  sites and initial spins, units/solver, fixed-input digest and initial RNG state.
+  Preserve schema 1.0 and the legacy comparison inventory/tolerances.
 - Comparison must gate every saved trajectory sample and timestamp, validate
   recorded input compatibility, and recompute invariants from raw arrays.
 - Do not update baseline artifacts as a side effect of unrelated work.
